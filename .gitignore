@@ -5,14 +5,4 @@ data/
 .env.*
 !.env.example
 
-public/*
-!public/orbit.svg
-!public/js/
-public/js/*
-!public/js/app.js
-!public/js/pages/
-public/js/pages/*
-!public/js/pages/*.js
-supabase/
-work/
-README.md
+
