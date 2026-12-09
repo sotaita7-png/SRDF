@@ -5,4 +5,19 @@ data/
 .env.*
 !.env.example
 
-
+public/*
+!public/orbit.svg
+!public/vendor/
+!public/vendor/**/
+!public/vendor/**/*.js
+!public/vendor/**/*.mjs
+!public/vendor/**/*.wasm
+!public/js/
+public/js/*
+!public/js/app.js
+!public/js/cdn-runtime.js
+!public/js/pages/
+public/js/pages/*
+!public/js/pages/*.js
+supabase/
+work/

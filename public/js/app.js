@@ -1,4 +1,8 @@
 const $ = (selector) => document.querySelector(selector);
+const assetBase = new URL(window.ORBIT_ASSET_BASE || "/", location.href);
+const assetUrl = (path) => new URL(path, assetBase).href;
+const backendBase = new URL(window.ORBIT_BACKEND_URL || location.origin);
+const apiUrl = (path) => new URL(path, backendBase).href;
 const homeView = $("#homeView");
 const browserView = $("#browserView");
 const addressInput = $("#addressInput");
@@ -81,7 +85,7 @@ async function refreshWispProviders() {
   if (wispRefreshInFlight) return wispRefreshInFlight;
   wispRefreshInFlight = (async () => {
   try {
-    const response = await fetch("/api/wisps", { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
+    const response = await fetch(apiUrl("/api/wisps"), { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
     if (!response.ok) throw new Error("Could not load Wisp providers.");
     const data = await response.json();
     const previousProvider = preferences.wispProvider;
@@ -108,7 +112,7 @@ async function refreshWispProviders() {
 
 function selectedWispUrl() {
   const server = wispServers.find((item) => item.id === preferences.wispProvider) || wispServers[0];
-  if (server.url.startsWith("/")) return `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${server.url}`;
+  if (server.url.startsWith("/")) return `${backendBase.protocol === "https:" ? "wss:" : "ws:"}//${backendBase.host}${server.url}`;
   return server.url;
 }
 
@@ -307,7 +311,7 @@ function openUrl(value, options = {}) {
   tab.title = tabLabel(tab);
   activateTab(tab);
   loadingBar.classList.add("active");
-  const localTool = target.origin === location.origin && ["/games.html", "/movies.html", "/admin.html"].includes(target.pathname);
+  const localTool = target.origin === location.origin && ["games.html", "movies.html"].some((path) => new URL(assetUrl(path)).pathname === target.pathname);
   if (localTool) tab.element.src = target.href;
   else tab.frame.go(currentUrl);
 }
@@ -326,7 +330,9 @@ async function boot() {
   if (!("serviceWorker" in navigator)) throw new Error("This browser does not support service workers.");
   if (!window.isSecureContext) throw new Error("Open this app on localhost or over HTTPS to enable the browser engine.");
 
-  const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+  const workerUrl = window.ORBIT_SW_URL || assetUrl("sw.js");
+  const workerScope = window.ORBIT_SW_SCOPE || assetBase.pathname;
+  const registration = await navigator.serviceWorker.register(workerUrl, { scope: workerScope, updateViaCache: "none" });
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
@@ -334,14 +340,14 @@ async function boot() {
   const serviceworker = navigator.serviceWorker.controller ?? registration.active;
   if (!serviceworker) throw new Error("The proxy service worker did not start.");
 
-  for (const src of ["/scram/scramjet.js", "/controller/controller.api.js", "/utils/scramjet-utils.js"]) await loadScript(src);
-  ({ default: LibcurlClient } = await import("/libcurl/index.mjs"));
+  for (const src of ["vendor/scramjet/scramjet.js", "vendor/controller/controller.api.js", "vendor/utils/scramjet-utils.js"].map(assetUrl)) await loadScript(src);
+  ({ default: LibcurlClient } = await import(assetUrl("vendor/libcurl/index.mjs")));
   await refreshWispProviders();
   const transport = new LibcurlClient({ wisp: selectedWispUrl() });
   controller = new window.$scramjetController.Controller({
     serviceworker,
     transport,
-    config: { scramjetPath: "/scram/scramjet.js", wasmPath: "/scram/scramjet.wasm", injectPath: "/controller/controller.inject.js" }
+    config: { scramjetPath: assetUrl("vendor/scramjet/scramjet.js"), wasmPath: assetUrl("vendor/scramjet/scramjet.wasm"), injectPath: assetUrl("vendor/controller/controller.inject.js") }
   });
   await controller.wait();
   setInterval(() => navigator.serviceWorker.controller?.postMessage("keepalive"), 15000);
@@ -363,14 +369,10 @@ $("#forwardButton").addEventListener("click", () => activeTab?.frame.forward());
 $("#reloadButton").addEventListener("click", () => activeTab?.frame.reload());
 $("#fullscreenButton").addEventListener("click", () => activeTab?.element.requestFullscreen?.());
 addTabButton.addEventListener("click", () => { if (!controller) { showToast("The browser is still starting."); return; } createTab(); toolbarInput.focus(); });
-$("#gamesButton").addEventListener("click", () => openUrl(new URL("/games.html", location.href).href));
-$("#moviesButton").addEventListener("click", () => openUrl(new URL("/movies.html?v=2", location.href).href));
+$("#gamesButton").addEventListener("click", () => openUrl(assetUrl("games.html")));
+$("#moviesButton").addEventListener("click", () => openUrl(assetUrl("movies.html?v=2")));
 $("#adminButton").addEventListener("click", () => {
-  const adminUrl = new URL("/admin.html", location.href).href;
-  if (window.top !== window) {
-    try { window.top.location.assign(adminUrl); return; } catch {}
-  }
-  openUrl(adminUrl);
+  window.open(new URL("/admin-login.html", backendBase).href, "_blank", "noopener");
 });
 $("#homeButton").addEventListener("click", () => { browserView.hidden = true; homeView.hidden = false; addressInput.focus(); });
 $("#newTabButton").addEventListener("click", () => activeTab && closeTab(activeTab));

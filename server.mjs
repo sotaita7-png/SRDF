@@ -204,6 +204,25 @@ app.use((_req, res, next) => {
 });
 app.use(express.json({ limit: "32kb" }));
 
+const cdnFrontendOrigins = new Set((process.env.CDN_FRONTEND_ORIGINS || "https://cdn.jsdelivr.net").split(",").map((value) => value.trim()).filter(Boolean));
+app.use((req, res, next) => {
+  const pathname = new URL(req.url || "/", "http://localhost").pathname;
+  if (pathname !== "/api/wisps" && pathname !== "/api/jikan") return next();
+  const origin = req.get("origin");
+  if (!origin) return next();
+  if (new URL(origin).host.toLowerCase() === String(req.get("host") || "").toLowerCase()) return next();
+  if (!cdnFrontendOrigins.has(origin)) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  if (req.method === "OPTIONS") {
+    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
+    return res.sendStatus(204);
+  }
+  if (req.method !== "GET") return res.sendStatus(405);
+  next();
+});
+
 app.use("/scram/", express.static(scramjetPath, { fallthrough: false, immutable: true, maxAge: "1d" }));
 app.use("/utils/", express.static(dirOf("@mercuryworkshop/scramjet-utils"), { fallthrough: false, immutable: true, maxAge: "1d" }));
 app.use("/controller/", express.static(dirOf("@mercuryworkshop/scramjet-controller"), { fallthrough: false, immutable: true, maxAge: "1d" }));

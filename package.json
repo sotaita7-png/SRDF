@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
-    "dev": "node --env-file-if-exists=.env --watch server.mjs"
+    "dev": "node --env-file-if-exists=.env --watch server.mjs",
+    "build:cdn": "node scripts/build-cdn.mjs"
   },
   "engines": { "node": ">=22.13.0" },
   "dependencies": {
